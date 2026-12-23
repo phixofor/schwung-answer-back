@@ -1,0 +1,66 @@
+{
+ "title": "Answer Back",
+ "children": [
+  {
+   "title": "Overview",
+   "lines": [
+    "Play a phrase on the",
+    "pads, then stop.",
+    "",
+    "Move answers on the",
+    "same track, in your",
+    "own style. Then it is",
+    "your turn again."
+   ]
+  },
+  {
+   "title": "Controls",
+   "lines": [
+    "Pads: play",
+    "Wheel: how far from",
+    "  what you played",
+    "Click: another answer",
+    "Shift: Move's screen",
+    "Back: leave",
+    "All else: Move's own"
+   ]
+  },
+  {
+   "title": "How it learns",
+   "lines": [
+    "It knows only what",
+    "you have played since",
+    "you opened it, track",
+    "by track.",
+    "",
+    "The more you play,",
+    "the more it can say."
+   ]
+  },
+  {
+   "title": "In time",
+   "lines": [
+    "Press Play and your",
+    "phrases and answers",
+    "keep to the beat.",
+    "",
+    "With Move stopped it",
+    "answers when you have",
+    "been quiet a moment."
+   ]
+  },
+  {
+   "title": "Good to know",
+   "lines": [
+    "It uses only pads you",
+    "have played, so play",
+    "the notes you want.",
+    "",
+    "Play on, or press any",
+    "button, and it stops.",
+    "",
+    "Record works as usual"
+   ]
+  }
+ ]
+}

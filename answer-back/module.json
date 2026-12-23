@@ -1,0 +1,22 @@
+{
+  "id": "answer-back",
+  "name": "Answer Back",
+  "abbrev": "ANS",
+  "version": "0.1.0",
+  "description": "Play a phrase and stop: Move answers in your own style, on the pads, and learns as you go.",
+  "author": "phixofor",
+  "license": "MIT",
+  "component_type": "tool",
+  "api_version": 2,
+  "min_host_version": "1.11.0",
+  "ui": "ui.js",
+  "dsp": "dsp.so",
+  "tool_config": {
+    "interactive": true,
+    "skip_file_browser": true
+  },
+  "capabilities": {
+    "skip_led_clear": true,
+    "button_passthrough": [49]
+  }
+}
