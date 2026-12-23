@@ -13,4 +13,5 @@ for i in 0 1 2 3 4 5; do timeout 60 node tests/test.mjs build/sim.wasm "$1" $i/6
 cat build/test?.txt
 [ ! -e build/failed ]
 $ZIG -target aarch64-linux-gnu.2.17 -O2 -s -shared -fPIC -fvisibility=hidden src/answer_back.c -o answer-back/dsp.so
+cp LICENSE answer-back/
 tar --owner=0 --group=0 -czf answer-back-module.tar.gz answer-back

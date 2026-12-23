@@ -16,7 +16,7 @@ You are mostly on the left, Move mostly on the right. Made with the real module,
 
 ## Install
 
-In Schwung Manager (`http://move.local:7700`), upload `answer-back-module.tar.gz`. Then open Answer Back from Schwung's Tools menu.
+In Schwung Manager (`http://move.local:7700`), choose **Install Custom Module → From GitHub URL** and paste this repository's address. Then open Answer Back from Schwung's Tools menu.
 
 Needs Schwung 1.11.0 or newer.
 
@@ -66,6 +66,6 @@ To release, set `version` in `answer-back/module.json` and push a tag with the s
 
 ## Credits
 
-The idea is from François Pachet's [Continuator](https://www.francoispachet.fr/?p=4360) (2003). How a tool can share the pads with Move is from [SHMOVE](https://github.com/ClownBaby420/schwung-shmove) by clownbaby, MIT (see `src/LICENSE-shmove`). The headers in `src/host/` are from Schwung, © Charles Vestal, MIT (see `src/host/LICENSE-schwung`).
+The idea is from François Pachet's [Continuator](https://www.francoispachet.fr/?p=4360) (2003). How a tool can share the pads with Move is from [SHMOVE](https://github.com/ClownBaby420/schwung-shmove) by clownbaby, MIT (see `answer-back/LICENSE-shmove`). The headers in `src/host/` are from Schwung, © Charles Vestal, MIT (see `answer-back/LICENSE-schwung`).
 
 MIT license.
