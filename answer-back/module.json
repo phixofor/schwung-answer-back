@@ -2,7 +2,7 @@
   "id": "answer-back",
   "name": "Answer Back",
   "abbrev": "ANS",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Play a phrase and stop: Move answers in your own style, on the pads, and learns as you go.",
   "author": "phixofor",
   "license": "MIT",

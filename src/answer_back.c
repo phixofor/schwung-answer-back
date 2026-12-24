@@ -29,20 +29,22 @@ extern int schwung_move_info(move_info_t *out, size_t cap) __attribute__((weak))
 #define THINK     MS(60)                 /* start to think when it has been quiet this long */
 #define SWITCH    MS(300)                /* after a button the view may have changed: ui.js tells within this time */
 #define ALIVE     MS(1000)               /* ui.js asks at least this often while it is on screen */
-#define ON_ITS_WAY 3                     /* blocks before Move has what we handed over */
+#define ON_ITS_WAY 3                     /* Schwung hands our presses to Move when the hands have been still for this many blocks */
 #define DRAFTS    5                      /* enough to choose from */
 #define TRACKS    5                      /* the last is for when Schwung can't tell which */
 
-enum { QUIET, HEARING, WAITING, ANSWERING };
+enum { QUIET, HEARING, WAITING, ANSWERING, PAUSED };                 /* PAUSED: for ui.js, the pads aren't notes */
+enum { UNKNOWN, SESSION, NOTES, SETS };                             /* Move's view, as Schwung tells it */
 static const uint8_t MODS[] = { 49, 58, 60, 88, 119 };      /* Shift, Loop, Copy, Mute, Delete: pads are shortcuts */
 
 static const host_api_v1_t *host;
 static memory_t M[TRACKS];
 static struct {
-    int on, notes, daring;               /* from ui.js; notes: the pads play notes in this view */
+    int on, view, daring;                /* from ui.js */
+    int notes;                           /* the pads play notes in this view */
     int mode, over;                      /* over: 1 = your turn is, unless you play on before the answer; 2 = asked for by the wheel */
     uint32_t now, asked, hit_at, up_at, button_at;     /* in blocks */
-    double pos, tempo;                   /* in ticks; ticks per second */
+    double pos, tempo, half;             /* in ticks; ticks per second; half a bar, or a whole one that has no half, as in 3/4 */
     int running, track, drums;
     uint32_t mods, steps, down, ours;    /* what is held; ours: the pads we press */
 
@@ -52,7 +54,8 @@ static struct {
     struct { int step, hit; double at; } held[PADS];
 
     double start, end[PADS];             /* the answer */
-    uint32_t let_go[PADS];               /* the block a release was handed to Schwung in */
+    uint32_t on_way;                     /* pads we pressed or let go of, but Move may not know yet */
+    int still;                           /* blocks without anything from the hands */
     int k, h;
     uint8_t q[128][4];                   /* on its way to Move */
     unsigned qr, qw;
@@ -65,20 +68,21 @@ static void press(int p, int vel)        /* cable 0: Move's own pads */
     uint8_t *q = S.q[S.qw++ % 128];
     q[0] = vel ? 0x09 : 0x08; q[1] = vel ? 0x90 : 0x80; q[2] = (uint8_t)(PAD + p); q[3] = (uint8_t)vel;
     if (vel) S.ours |= 1u << p; else S.ours &= ~(1u << p);
+    S.on_way |= 1u << p;
 }
 static void drain(void)
 {
-    while (S.qr != S.qw && host->midi_inject_to_move && host->midi_inject_to_move(S.q[S.qr % 128], 4)) {
-        const uint8_t *q = S.q[S.qr++ % 128];
-        if (!q[3]) S.let_go[q[2] - PAD] = S.now;
-    }
+    while (S.qr != S.qw && host->midi_inject_to_move && host->midi_inject_to_move(S.q[S.qr % 128], 4)) S.qr++;
 }
-/* End the answer now. Presses that weren't sent yet never are; letting go always is. */
+/* End the answer now. Presses that weren't sent yet never are, but for a pad under your finger; letting go always is. */
 static void hush(void)
 {
     unsigned end = S.qw;
     S.qw = S.qr;
-    for (unsigned i = S.qr; i != end; i++) if (!S.q[i % 128][3]) memcpy(S.q[S.qw++ % 128], S.q[i % 128], 4);
+    for (unsigned i = S.qr; i != end; i++) {
+        const uint8_t *q = S.q[i % 128];
+        if (!q[3] || S.down >> (q[2] - PAD) & 1) memmove(S.q[S.qw++ % 128], q, 4);
+    }
     for (int p = 0; p < PADS; p++) if (S.ours >> p & 1) press(p, 0);
     if (S.mode == WAITING && S.over < 2) S.mode = HEARING;    /* you only paused */
     else if (S.mode >= WAITING) S.mode = QUIET;
@@ -99,11 +103,11 @@ static uint16_t ticks(double t, int most) { return (uint16_t)(t < 0 ? 0 : t > mo
 static void pad_down(int p, int vel)
 {
     memory_t *m = &M[S.track];
-    uint32_t bit = 1u << p;
+    uint32_t bit = 1u << p, ending = S.on_way & ~S.ours & bit;
     S.down |= bit;
     S.ours &= ~bit;                      /* your finger lets go of it now */
     hush();
-    if (S.let_go[p] && S.now - S.let_go[p] <= ON_ITS_WAY) { press(p, vel); S.ours &= ~bit; }     /* our release is about to end your note: strike it again */
+    if (ending) { press(p, vel); S.ours &= ~bit; }             /* our release is about to end your note: strike it again */
     if (!listening()) return;
     A.rng = A.rng * 31 + S.now + (uint32_t)vel;
     if (S.mode == QUIET || S.now - S.hit_at > TOGETHER || m->s[m->n - 1].hits == FINGERS || m->s[m->n - 1].pads & bit) {
@@ -139,6 +143,7 @@ static void pad_up(int p)
 {
     memory_t *m = &M[S.track];
     S.down &= ~(1u << p);
+    if (S.on_way >> p & 1) press(p, 0);  /* a strike of ours may come after your finger is gone */
     S.up = S.pos;
     S.up_at = S.now;
     if (S.held[p].step < 0) return;
@@ -166,9 +171,13 @@ static void buttons(void)
 {
     if (!host->mapped_memory) return;
     for (const uint8_t *e = host->mapped_memory + MIDI_IN, *end = e + 31 * 8; e < end; e += 8) {
+        if (e[0] && (e[0] > 0x09 || e[2] < PAD)) S.still = 0;         /* a pad may be our own press; yours are in on_midi() */
         if (e[0] != 0x0B || (e[1] & 0xF0) != 0xB0) continue;
         for (unsigned i = 0; i < sizeof MODS; i++) if (e[2] == MODS[i]) S.mods = e[3] ? S.mods | 1u << i : S.mods & ~(1u << i);
         if (e[3] && e[2] != 14 && (e[2] < 71 || e[2] > 79)) { hush(); S.button_at = S.now; }      /* not the wheel, the knobs and the volume */
+        /* While a tool is open Schwung doesn't see that a track button leads to its notes. Menu may lead away again. */
+        if (e[3] && e[2] >= 40 && e[2] <= 43 && !S.mods && S.view != SETS) S.notes = 1;
+        if (e[3] && e[2] == 50) S.notes = S.view == NOTES;
     }
 }
 static void which_track(void)
@@ -177,6 +186,7 @@ static void which_track(void)
     int ok = schwung_move_info && schwung_move_info(&mi, sizeof mi) && mi.valid && mi.selected_track >= 0 && mi.selected_track < 4;
     int track = ok ? mi.selected_track : TRACKS - 1;
     S.drums = ok && mi.clips[track].valid && mi.clips[track].drum_rack == 1;
+    S.half = ok && mi.ts_upper && mi.ts_lower ? 4.0 * TICKS * mi.ts_upper / mi.ts_lower / (mi.ts_upper % 2 ? 1 : 2) : 2 * TICKS;
     if (track == S.track) return;
     cut();
     S.track = track;
@@ -190,20 +200,19 @@ static int finished(void)
 {
     const memory_t *m = &M[S.track];
     int most = 0;
-    double slack = S.running ? 1.1 : 1.5;
+    double slack = S.running ? 1.1 : 1.5, limit = S.tempo * (S.running ? 1.2 : 2.5);
     if (S.now - S.up_at < (S.running ? MS(120) : MS(450))) return 0;
-    if (m->n - S.from < 2) return S.pos - S.hit > 2 * TICKS;             /* too early to know your pace */
+    if (m->n - S.from < 2) return S.pos - S.hit > (S.running ? 2 * TICKS : limit);     /* too early to know your pace */
     for (int i = S.from + 1; i < m->n; i++) if (m->s[i].gap > most) most = m->s[i].gap;
     double wait = most * slack, rest = S.rest * slack;
-    if (wait > S.tempo * 1.2) wait = S.tempo * 1.2;
+    if (wait > limit) wait = limit;
     if (rest > S.tempo) rest = S.tempo;
     return S.pos - S.hit > wait && S.pos - S.up > rest;
 }
 static void prepare(void) { answer_begin(&M[S.track], S.from, S.running ? (int)S.began % TICKS : -1, S.daring, !S.drums); }
 static void wait_turn(int over)
 {
-    double half = 2 * TICKS;
-    S.start = S.running ? S.began + half * (double)((long long)((S.pos - S.began) / half) + 1) : S.pos;
+    S.start = S.running ? S.began + S.half * (double)((long long)((S.pos - S.began) / S.half) + 1) : S.pos;
     S.mode = WAITING;
     S.over = over;
 }
@@ -233,6 +242,7 @@ static void block(int samples)
     S.now++;
     clock_(samples);
     buttons();
+    if (S.still++ >= ON_ITS_WAY && S.qr == S.qw) S.on_way = 0;
     if (S.now % 8 == 0) which_track();
     if (!listening() && S.mode) cut();
 
@@ -248,7 +258,7 @@ static void block(int samples)
                 if (!S.running) S.start = S.pos;
                 S.mode = ANSWERING;
                 S.k = S.h = 0;
-            } else if (S.running && S.pos > S.start + TICKS / 32) S.start += 2 * TICKS;
+            } else if (S.running && S.pos > S.start + TICKS / 32) S.start += S.half;
         }
     }
     if (S.mode == ANSWERING) play();
@@ -258,12 +268,17 @@ static void block(int samples)
 /* ---------- Schwung's plugin interface ---------- */
 static int is(const char *a, const char *b) { return !strcmp(a, b); }
 
+static void forget(void)
+{
+    cut();
+    for (int i = 0; i < TRACKS; i++) { M[i].n = 0; M[i].known = 0; memset(M[i].held, 0, sizeof M[i].held); }
+    S.from = -1;
+}
 static void *create(const char *dir, const char *json)
 {
     (void)dir; (void)json;
     memset(&S, 0, sizeof S);
-    for (int i = 0; i < TRACKS; i++) { M[i].n = 0; M[i].known = 0; memset(M[i].held, 0, sizeof M[i].held); }
-    for (int p = 0; p < PADS; p++) S.held[p].step = -1;
+    forget();
     S.now = SWITCH;
     S.track = -1;
     S.running = -1;
@@ -278,17 +293,23 @@ static void on_midi(void *i, const uint8_t *m, int len, int source)
     if (len < 3 || source != MOVE_MIDI_SOURCE_INTERNAL) return;
     int type = m[0] & 0xF0, on = type == 0x90 && m[2], n = m[1];
     if (type != 0x90 && type != 0x80) return;
+    S.still = 0;
     if (n >= PAD && n < PAD + PADS) { if (on) pad_down(n - PAD, m[2]); else pad_up(n - PAD); }
     else if (n >= 16 && n < 32) { hush(); S.steps = on ? S.steps | 1u << (n - 16) : S.steps & ~(1u << (n - 16)); }
 }
 
-/* on, notes: 0 or 1; daring: 0-4; again: another answer to the last phrase */
+/* on: 0 or 1; view: 0-3; daring: 0-4; again: another answer to the last phrase */
 static void set_param(void *i, const char *key, const char *val)
 {
     (void)i;
     int v = *val - '0';
     if (is(key, "on")) { S.on = v == 1; S.asked = S.now; S.mods = S.steps = 0; if (!S.on) cut(); }
-    else if (is(key, "notes")) { S.notes = v == 1; if (!S.notes) cut(); }
+    else if (is(key, "view")) {
+        S.view = v;
+        S.notes = v == NOTES;
+        if (v == SETS) forget();                              /* another set has other sounds under the pads */
+        else if (!S.notes) cut();
+    }
     else if (is(key, "daring")) { if (v >= 0 && v <= 4) S.daring = v; }
     else if (is(key, "again") && listening() && !S.down && S.mode != HEARING && S.from >= 0 && M[S.track].n - S.from > 1) {
         hush();
@@ -311,7 +332,7 @@ static int get_param(void *i, const char *key, char *buf, int len)
     (void)i;
     if (len < 80 || !is(key, "state")) return -1;
     S.asked = S.now;
-    int o = put(buf, 0, S.mode == WAITING && !S.over ? HEARING : (uint32_t)S.mode);
+    int o = put(buf, 0, !S.notes ? PAUSED : S.mode == WAITING && !S.over ? HEARING : (uint32_t)S.mode);
     o = put(buf, o, (uint32_t)S.track);
     o = put(buf, o, (uint32_t)M[S.track].n);
     o = put(buf, o, S.down);

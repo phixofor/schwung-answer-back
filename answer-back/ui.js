@@ -22,7 +22,7 @@ const HOME = '/data/UserData/schwung/modules/tools/answer-back/';
 const CONFIG = HOME + 'config.json';                 /* the name Schwung keeps when the module is updated */
 const FEATURES = '/data/UserData/schwung/config/features.json';
 const DARING = ['very close', 'close', 'halfway', 'free', 'very free'];
-const STATUS = ['Your turn', 'Listening', 'Thinking', 'Answering'];
+const STATUS = ['Your turn', 'Listening', 'Thinking', 'Answering', 'Press a'];           /* the last: ...track, the pads aren't notes */
 const POLL_MS = 30, DRAW_MS = 60, LOAD_MS = 5000, LEAVE_MS = 500;
 
 let config = {}, missing = '';
@@ -41,8 +41,6 @@ function poll() {
     if (was !== [mode, track, steps, yours, ours].join()) dirty = true;
     return true;
 }
-/* In Session view and Set Overview (1, 3) the pads are clips and sets. */
-function padsAreNotes() { const view = shadow_get_move_ui_mode(); return view !== 1 && view !== 3; }
 
 /* While a tool is open, Schwung still acts on Track and Menu: one press opens its own pages
  * in place of the tool. Here both should be just Move's. Only the live settings are
@@ -103,9 +101,8 @@ function draw() {
         else if (ours >>> p & 1) { draw_rect(x, y, 6, 7, 1); draw_rect(x + 1, y + 1, 4, 5, 1); }
         else fill_rect(x + 2, y + 3, 2, 1, 1);
     }
-    print(62, 14, padsAreNotes() ? !mode && !steps ? 'Play some' : STATUS[mode] : 'Paused', 1);
-    if (steps) print(62, 28, 'Knows ' + steps, 1);
-    else print(62, 28, 'then stop', 1);
+    print(62, 14, !mode && !steps ? 'Play some' : STATUS[mode], 1);
+    print(62, 28, mode === 4 ? 'track' : steps ? 'Knows ' + steps : 'then stop', 1);
     print(0, 55, 'Close', 1);
     DARING.forEach((d, i) => (i <= config.daring ? fill_rect : draw_rect)(37 + i * 11, 56, 9, 6, 1));
     right('Free', 55);
@@ -117,6 +114,7 @@ globalThis.init = function () {
     keepMask = 0; moveScreen = false; dirty = true; drawnAt = polledAt = leaving = 0; left = false;
     try { config = JSON.parse(host_read_file(CONFIG)) || {}; } catch (e) { config = {}; }
     config = { daring: 1, ...config };
+    if (!DARING[config.daring]) config.daring = 1;
     missing = typeof shadow_corun_begin_cede !== 'function' || typeof shadow_corun_set_led_cede_mask !== 'function' ? 'Update Schwung' : '';
     loadedBy = Date.now() + LOAD_MS;
     if (!missing) quietGestures();
@@ -138,10 +136,10 @@ globalThis.tick = function () {
         share();
         announce('Answer Back. Play some, then stop');
     }
-    if (t - polledAt >= POLL_MS) { polledAt = t; poll(); }
     tellIfNew('daring', config.daring);
-    tellIfNew('notes', +padsAreNotes());
+    tellIfNew('view', shadow_get_move_ui_mode());    /* 1 = session, 2 = notes, 3 = sets, 0 = Schwung doesn't know */
     tellIfNew('on', 1);
+    if (t - polledAt >= POLL_MS) { polledAt = t; poll(); }
     if (dirty && !moveScreen && t - drawnAt >= DRAW_MS) { drawnAt = t; dirty = false; draw(); }
 };
 
@@ -151,7 +149,6 @@ globalThis.onMidiMessageInternal = function (data) {
     if (cc === MoveBack) {
         if (!v) return;
         leaving = Date.now();
-        host_write_file(CONFIG, JSON.stringify(config));
         if (ready) tell('on', 0);
         announce('Answer Back off');
     } else if (!ready) return;
@@ -175,4 +172,5 @@ globalThis.onUnload = function () {
         for (let p = 0; p < 32; p++) if (ours >>> p & 1) move_midi_inject_to_move([0x08, 0x80, 68 + p, 0]);
         tell('on', 0);
     }
+    host_write_file(CONFIG, JSON.stringify(config));
 };

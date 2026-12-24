@@ -36,10 +36,11 @@ Everything else on Move works as usual: tracks, Play, Record, knobs, steps.
 ## Good to know
 
 - **It uses only pads you have played.** So it stays in your scale and your kit, and you decide which notes it may use. It works for melodies, chords and drums.
-- **With Move running**, an answer starts on the half bar and keeps your timing, swing included. You can rest inside a phrase: until the answer starts, whatever you play still belongs to it.
+- **With Move running**, an answer starts a whole number of half bars after your phrase did (whole bars in 3/4 and the like), and keeps your timing, swing included. You can rest inside a phrase: until the answer starts, whatever you play still belongs to it.
 - **With Move stopped**, it answers about half a second after you let go.
+- **It listens only when the pads are notes.** If the screen says "Press a track", press a track button.
 - **Any button ends an answer.** The answer is played by pressing Move's pads, and in Session view those would launch clips.
-- **Each track is learned by itself**, up to 1,024 steps. It forgets everything when you leave.
+- **Each track is learned by itself**, up to 1,024 steps. It forgets everything when you leave or open Set Overview.
 - **Changing the scale, octave or kit** moves the notes under the pads, and the answers with them.
 - **To record**, press Record on Move. Your phrases and the answers should both end up in the clip.
 
