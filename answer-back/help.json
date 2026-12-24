@@ -45,7 +45,7 @@
     "keep to the beat.",
     "",
     "With Move stopped it",
-    "answers when you have",
+    "answers when you've",
     "been quiet a moment."
    ]
   },
@@ -60,6 +60,20 @@
     "button, and it stops.",
     "",
     "Record works as usual"
+   ]
+  },
+  {
+   "title": "Not working?",
+   "lines": [
+    "\"Press a track\": the",
+    "pads are not notes.",
+    "Press a track button.",
+    "",
+    "Leave with Back, not",
+    "Shift+Vol+Back, or",
+    "Schwung's shortcuts",
+    "on the track buttons",
+    "stay off."
    ]
   }
  ]
