@@ -42,6 +42,7 @@ Everything else on Move works as usual: tracks, Play, Record, knobs, steps.
 - **Any button ends an answer.** The answer is played by pressing Move's pads, and in Session view those would launch clips.
 - **Each track is learned by itself**, up to 1,024 steps. It forgets everything when you leave or open Set Overview.
 - **Changing the scale, octave or kit** moves the notes under the pads, and the answers with them.
+- **Leave with Back.** Shift + volume + Back puts a tool aside without telling it, and then Schwung's shortcuts on the track buttons stay off until you have opened and left Answer Back again.
 - **To record**, press Record on Move. Your phrases and the answers should both end up in the clip.
 
 ## Build it yourself
