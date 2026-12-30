@@ -4,7 +4,7 @@ A [Schwung](https://github.com/charlesvestal/schwung) tool for Ableton Move. Pla
 
 It learns only from you, while you play: which pads, what rhythm, how hard and how long. So it starts out knowing nothing and gets more to say as you go on.
 
-> **Not yet tried on a real Move.** It is tested against a simulated one. Back up sets you care about first.
+> Tried on a real Move, and tested against a simulated one. Back up sets you care about first.
 
 ## Hear it
 
